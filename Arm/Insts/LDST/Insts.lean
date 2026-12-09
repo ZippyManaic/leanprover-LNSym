@@ -5,5 +5,6 @@ Author(s): Shilpi Goel
 -/
 import Arm.Insts.LDST.Reg_imm
 import Arm.Insts.LDST.Reg_unscaled_imm
+import Arm.Insts.LDST.Reg_offset
 import Arm.Insts.LDST.Reg_pair
 import Arm.Insts.LDST.Advanced_simd_multiple_struct

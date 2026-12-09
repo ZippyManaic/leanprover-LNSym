@@ -56,6 +56,23 @@ deriving DecidableEq, Repr
 
 instance : ToString Reg_unscaled_imm_cls where toString a := toString (repr a)
 
+structure Reg_offset_cls where
+  size    : BitVec 2            -- [31:30]
+  _fixed1 : BitVec 3 := 0b111#3 -- [29:27]
+  V       : BitVec 1            -- [26:26]
+  _fixed2 : BitVec 2 := 0b00#2  -- [25:24]
+  opc     : BitVec 2            -- [23:22]
+  _fixed3 : BitVec 1 := 0b1#1   -- [21:21]
+  Rm      : BitVec 5            -- [20:16]
+  option  : BitVec 3            -- [15:13]
+  S       : BitVec 1            -- [12:12]
+  _fixed4 : BitVec 2 := 0b10#2  -- [11:10]
+  Rn      : BitVec 5            --   [9:5]
+  Rt      : BitVec 5            --   [4:0]
+deriving DecidableEq, Repr
+
+instance : ToString Reg_offset_cls where toString a := toString (repr a)
+
 structure Reg_pair_pre_indexed_cls where
   opc     : BitVec 2            -- [31:30]
   _fixed1 : BitVec 3 := 0b101#3 -- [29:27]
@@ -134,6 +151,8 @@ inductive LDSTInst where
     Reg_unsigned_imm_cls → LDSTInst
   | Reg_unscaled_imm :
     Reg_unscaled_imm_cls  → LDSTInst
+  | Reg_offset :
+    Reg_offset_cls → LDSTInst
   | Reg_pair_pre_indexed :
     Reg_pair_pre_indexed_cls → LDSTInst
   | Reg_pair_post_indexed :
