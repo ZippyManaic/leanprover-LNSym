@@ -227,6 +227,8 @@ def decode_ldst_inst (i : BitVec 32) : Option ArmInst :=
   match_bv i with
   | [size:2, 111, V:1, 00, opc:2, 0, imm9:9, 01, Rn:5, Rt:5] =>
     LDST (Reg_imm_post_indexed {size, V, opc, imm9, Rn, Rt})
+  | [size:2, 111, V:1, 00, opc:2, 0, imm9:9, 11, Rn:5, Rt:5] =>
+    LDST (Reg_imm_pre_indexed {size, V, opc, imm9, Rn, Rt})
   | [size:2, 111, V:1, 01, opc:2, imm12:12, Rn:5, Rt:5] =>
     LDST (Reg_unsigned_imm {size, V, opc, imm12, Rn, Rt})
   | [size:2, 111, VR:1, 00, opc:2, 0, imm9:9, 00, Rn:5, Rt:5] =>
@@ -274,22 +276,26 @@ def LDST.mayModifiedRegs (i : BitVec 32) : Except Format (List RegType) :=
     let structRegs (opcode : BitVec 4) (Rt : BitVec 5) : List RegType :=
       let (rpt, selem) := LDST.multiple_struct_rpt_selem opcode
       (List.range (rpt * selem)).map fun k => .SFP (Rt + BitVec.ofNat 5 k)
+    -- A GPR load has `opc<1> = 1` for the signed forms, except `PRFM` (size 3, opc 2)
+    let loads (size : BitVec 2) (V : BitVec 1) (opc : BitVec 2) : Bool :=
+      if V = 1#1 then getLsbD opc 0
+      else opc ≠ 0#2 ∧ ¬(size = 0b11#2 ∧ opc = 0b10#2)
     match arm_inst with
-    | LDST (Reg_imm_post_indexed x) =>
+    | LDST (Reg_imm_post_indexed x) | LDST (Reg_imm_pre_indexed x) =>
       -- Writeback: `x.Rn` is updated for both loads and stores.
-      if getLsbD x.opc 0 then .ok [dataReg x.V x.Rt, .GPR x.Rn] -- Load
+      if loads x.size x.V x.opc then .ok [dataReg x.V x.Rt, .GPR x.Rn] -- Load
       else .ok [.GPR x.Rn] -- Store
     | LDST (Reg_unsigned_imm x) =>
       -- No writeback.
-      if getLsbD x.opc 0 then .ok [dataReg x.V x.Rt] -- Load
+      if loads x.size x.V x.opc then .ok [dataReg x.V x.Rt] -- Load
       else .ok [] -- Store
     | LDST (Reg_unscaled_imm x) =>
       -- No writeback.
-      if getLsbD x.opc 0 then .ok [dataReg x.VR x.Rt] -- Load
+      if loads x.size x.VR x.opc then .ok [dataReg x.VR x.Rt] -- Load
       else .ok [] -- Store
     | LDST (Reg_offset x) =>
       -- No writeback.
-      if getLsbD x.opc 0 then .ok [dataReg x.V x.Rt] -- Load
+      if loads x.size x.V x.opc then .ok [dataReg x.V x.Rt] -- Load
       else .ok [] -- Store
     | LDST (Reg_pair_pre_indexed x) | LDST (Reg_pair_post_indexed x) =>
       -- Writeback: `x.Rn` is updated for both loads and stores.

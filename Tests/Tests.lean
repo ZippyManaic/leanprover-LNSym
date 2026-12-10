@@ -12,6 +12,7 @@ import «Tests».LDSTTest
 import «Tests».CondSelTest
 import «Tests».TPIDRTest
 import «Tests».SignedLoadTest
+import «Tests».UnscaledPreIndexTest
 import «Tests».BranchTest
 import «Tests».XZRTest
 import «Tests».«AES-GCM».AESSpecTest

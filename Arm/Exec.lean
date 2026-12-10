@@ -84,6 +84,8 @@ def exec_inst (ai : ArmInst) (s : ArmState) : ArmState :=
 
   | LDST (LDSTInst.Reg_imm_post_indexed i) =>
     LDST.exec_reg_imm_post_indexed i s
+  | LDST (LDSTInst.Reg_imm_pre_indexed i) =>
+    LDST.exec_reg_imm_pre_indexed i s
   | LDST (LDSTInst.Reg_unsigned_imm i) =>
     LDST.exec_reg_imm_unsigned_offset i s
   | LDST (LDSTInst.Reg_unscaled_imm i) =>

@@ -3,8 +3,9 @@ Copyright (c) 2023 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Author(s): Shilpi Goel, Yan Peng
 -/
--- LDR/STR (immediate, post-indexed and unsigned offset, GPR and SIMD&FP)
--- LDRB/STRB (immediate, post-indexed and unsigned offset, GPR)
+-- LDR/STR (immediate, pre-indexed, post-indexed and unsigned offset, GPR and SIMD&FP)
+-- LDUR/STUR on GPRs (unscaled offset)
+-- LDRB/STRB/LDRH/STRH (immediate, pre-indexed, post-indexed and unsigned offset, GPR)
 -- LDRSB/LDRSH/LDRSW (immediate, post-indexed and unsigned offset) and PRFM (unsigned offset)
 
 import Arm.Decode
@@ -88,6 +89,8 @@ def supported_reg_imm (size : BitVec 2) (opc : BitVec 2) (SIMD? : Bool) : Bool :
   match size, opc, SIMD? with
   | 0b00#2, 0b00#2, false => true -- STRB, 32-bit, GPR
   | 0b00#2, 0b01#2, false => true -- LDRB, 32-bit, GPR
+  | 0b01#2, 0b00#2, false => true -- STRH, 32-bit, GPR
+  | 0b01#2, 0b01#2, false => true -- LDRH, 32-bit, GPR
   | 0b10#2, 0b00#2, false => true -- STR, 32-bit, GPR
   | 0b10#2, 0b01#2, false => true -- LDR, 32-bit, GPR
   | 0b11#2, 0b00#2, false => true -- STR, 64-bit, GPR
@@ -163,6 +166,35 @@ def exec_reg_imm_post_indexed
       SIMD?     := inst.V = 1#1,
       wback     := true,
       postindex := true,
+      imm       := Sum.inr inst.imm9 }
+  exec_reg_imm_common extracted_inst s!"{inst}" s
+
+@[state_simp_rules]
+def exec_reg_imm_pre_indexed
+  (inst : Reg_imm_pre_indexed_cls) (s : ArmState) : ArmState :=
+  let extracted_inst : Reg_imm_cls :=
+    { size      := inst.size,
+      opc       := inst.opc,
+      Rn        := inst.Rn,
+      Rt        := inst.Rt,
+      SIMD?     := inst.V = 1#1,
+      wback     := true,
+      postindex := false,
+      imm       := Sum.inr inst.imm9 }
+  exec_reg_imm_common extracted_inst s!"{inst}" s
+
+/-- Execute `LDUR`/`STUR` and the signed and `PRFUM` forms on GPRs through the immediate-offset model -/
+@[state_simp_rules]
+def exec_reg_unscaled_gpr
+  (inst : Reg_unscaled_imm_cls) (s : ArmState) : ArmState :=
+  let extracted_inst : Reg_imm_cls :=
+    { size      := inst.size,
+      opc       := inst.opc,
+      Rn        := inst.Rn,
+      Rt        := inst.Rt,
+      SIMD?     := false,
+      wback     := false,
+      postindex := false,
       imm       := Sum.inr inst.imm9 }
   exec_reg_imm_common extracted_inst s!"{inst}" s
 
