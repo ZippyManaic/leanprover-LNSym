@@ -144,4 +144,58 @@ def stp_sfp_signed_offset_final_state : ArmState := run 1 stp_sfp_signed_offset_
 example : (read_mem_bytes 32 16#64 stp_sfp_signed_offset_final_state) =
   0xabcd00000000000000000000000000001234#256 := by native_decide
 
+----------------------------------------------------------------------
+-- tests for LDR/STR (register offset)
+
+def reg_offset_state (word : BitVec 32) : ArmState :=
+  let s := set_init_state (def_program [ (0x0#64, word) ])
+  let s := write_gpr 64 1#5 0x100#64 s
+  write_gpr 64 2#5 2#64 s
+
+-- ldrb w0, [x1, x2]
+def ldrb_reg_offset_final_state : ArmState :=
+  run 1 (write_mem_bytes 1 0x102#64 0xab#8 (reg_offset_state 0x38626820#32))
+example : read_gpr 64 0#5 ldrb_reg_offset_final_state = 0xab#64 := by native_decide
+example : read_pc ldrb_reg_offset_final_state = 4#64 := by native_decide
+
+-- strb w0, [x1, x2]
+def strb_reg_offset_final_state : ArmState :=
+  run 1 (write_gpr 64 0#5 0x1234#64 (reg_offset_state 0x38226820#32))
+example : read_mem_bytes 2 0x102#64 strb_reg_offset_final_state = 0x0034#16 := by native_decide
+
+-- ldrh w0, [x1, x2, lsl #1]
+def ldrh_reg_offset_final_state : ArmState :=
+  run 1 (write_mem_bytes 2 0x104#64 0xbeef#16 (reg_offset_state 0x78627820#32))
+example : read_gpr 64 0#5 ldrh_reg_offset_final_state = 0xbeef#64 := by native_decide
+
+-- strh w0, [x1, w2, uxtw #1] with the upper half of x2 set
+def strh_reg_offset_final_state : ArmState :=
+  let s := reg_offset_state 0x78225820#32
+  let s := write_gpr 64 2#5 0xffffffff00000002#64 s
+  run 1 (write_gpr 64 0#5 0x1234#64 s)
+example : read_mem_bytes 2 0x104#64 strh_reg_offset_final_state = 0x1234#16 := by native_decide
+
+-- ldr d0, [x1, x2, lsl #3]
+def ldr_d_reg_offset_final_state : ArmState :=
+  run 1 (write_mem_bytes 8 0x110#64 20#64 (reg_offset_state 0xfc627820#32))
+example : read_sfp 128 0#5 ldr_d_reg_offset_final_state = 20#128 := by native_decide
+
+-- ldr q0, [x1, x2, lsl #4]
+def ldr_q_reg_offset_final_state : ArmState :=
+  run 1 (write_mem_bytes 16 0x120#64 0xabcd#128 (reg_offset_state 0x3ce27820#32))
+example : read_sfp 128 0#5 ldr_q_reg_offset_final_state = 0xabcd#128 := by native_decide
+
+-- str q0, [x1, x2]
+def str_q_reg_offset_final_state : ArmState :=
+  run 1 (write_sfp 128 0#5 0x1234#128 (reg_offset_state 0x3ca26820#32))
+example : read_mem_bytes 16 0x102#64 str_q_reg_offset_final_state = 0x1234#128 := by native_decide
+
+-- ldr s0, [x1, w2, sxtw #2] with w2 = -2
+def ldr_s_reg_offset_final_state : ArmState :=
+  let s := reg_offset_state 0xbc62d820#32
+  let s := write_gpr 64 2#5 0xfffffffe#64 s
+  run 1 (write_mem_bytes 4 0xf8#64 77#32 s)
+example : read_sfp 128 0#5 ldr_s_reg_offset_final_state = 77#128 := by native_decide
+
+
 end LDSTTest
