@@ -26,3 +26,4 @@ import «Tests».Tactics.ReduceFetchInst
 import «Tests».Tactics.AddressNormalization
 import «Tests».SMovUMovTest
 import «Tests».Tactics.VCGen
+import «Tests».TPIDRTest

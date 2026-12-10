@@ -94,6 +94,8 @@ def decode_branch (i : BitVec 32) : Option ArmInst :=
     BR (Cond_branch_imm {imm19, o0, cond})
   | [11010101000000110010, CRm:4, op2:3, 11111] =>
     BR (Hints {CRm, op2})
+  | [1101010100, L:1, 1, o0:1, op1:3, CRn:4, CRm:4, op2:3, Rt:5] =>
+    BR (System_reg_move {L, op0 := 0b1#1 ++ o0, op1, CRn, CRm, op2, Rt})
   | _ => none
 
 /--
@@ -101,9 +103,11 @@ Return the indices of all the GPR/SFP registers that may be modified by the
 BR instruction `i`.
 -/
 def BR.mayModifiedRegs (i : BitVec 32) : Except Format (List RegType) :=
-  if let some _ := decode_branch i then
-    -- None of the branch instructions modify any GPR or SFP registers.
-    .ok []
+  if let some inst := decode_branch i then
+    match inst with
+    -- `MRS` writes `Rt`; the other branch instructions modify no GPR or SFP register
+    | .BR (.System_reg_move c) => .ok [RegType.GPR c.Rt]
+    | _ => .ok []
   else
     .error
       f!"Instruction 0x{i.toHex} is not of class Branch Processing."

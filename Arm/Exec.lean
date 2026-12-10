@@ -31,6 +31,8 @@ def exec_inst (ai : ArmInst) (s : ArmState) : ArmState :=
     BR.exec_cond_branch_imm i s
   | BR (BranchInst.Hints i) =>
     BR.exec_hints i s
+  | BR (BranchInst.System_reg_move i) =>
+    BR.exec_system_reg_move i s
 
   | DPR (DataProcRegInst.Add_sub_carry i) =>
     DPR.exec_add_sub_carry i s
