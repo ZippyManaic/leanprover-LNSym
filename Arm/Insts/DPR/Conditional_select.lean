@@ -3,7 +3,7 @@ Copyright (c) 2023 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Author(s): Shilpi Goel
 -/
--- CSEL, CSINC, CSINV, CSNEG: 32- and 64-bit versions
+-- CSEL, CSINC, CSINV, CSNEG (and the CSET, CSETM, CINC, CINV, CNEG aliases): 32- and 64-bit versions
 
 import Arm.Decode
 import Arm.State
@@ -19,14 +19,18 @@ open BitVec
 def exec_conditional_select (inst : Conditional_select_cls) (s : ArmState) : ArmState :=
     let datasize := if inst.sf = 1#1 then 64 else 32
     let (unimplemented, result) :=
-      match inst.op, inst.S, inst.op2 with
-        | 0b0#1, 0b0#1, 0b00#2 => -- CSEL
+      match inst.S, inst.op2 with
+        | 0b0#1, 0b00#2 | 0b0#1, 0b01#2 =>
+          -- CSEL (op = 0, op2 = 00), CSINC (0, 01), CSINV (1, 00), CSNEG (1, 01)
+          let operand2 := read_gpr_zr datasize inst.Rm s
+          let operand2 := if inst.op = 1#1 then ~~~operand2 else operand2
+          let operand2 := if inst.op2 = 0b01#2 then operand2 + 1#datasize else operand2
           (false,
             if ConditionHolds inst.cond s then
               read_gpr_zr datasize inst.Rn s
             else
-              read_gpr_zr datasize inst.Rm s)
-        | _, _, _ =>
+              operand2)
+        | _, _ =>
           (true, BitVec.ofNat datasize 0)
     -- State Updates
     if unimplemented then
@@ -43,11 +47,11 @@ def exec_conditional_select (inst : Conditional_select_cls) (s : ArmState) : Arm
 def Conditional_select_cls.rand : Cosim.CosimM (Option (BitVec 32)) := do
   let inst : Conditional_select_cls :=
     { sf    := ← BitVec.rand 1,
-      op    := ← pure 0#1,
+      op    := ← BitVec.rand 1,
       S     := ← pure 0#1,
       Rm    := ← GPRIndex.rand,
       cond  := ← BitVec.rand 4,
-      op2   := ← pure 0b00#2,
+      op2   := ← BitVec.rand 1 >>= fun b => pure (0b0#1 ++ b),
       Rn    := ← GPRIndex.rand,
       Rd    := ← GPRIndex.rand }
   pure (some (inst.toBitVec32))
