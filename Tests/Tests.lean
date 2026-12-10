@@ -9,6 +9,7 @@ import «Tests».SHA2.SHA512SpecTest
 -- import «Tests».SHA2.SHA512StandardSpecTest
 import «Tests».SHA2.SHA512ProgramTest
 import «Tests».LDSTTest
+import «Tests».CondSelTest
 import «Tests».BranchTest
 import «Tests».XZRTest
 import «Tests».«AES-GCM».AESSpecTest
