@@ -66,6 +66,22 @@ instance : ToString Hints_cls where toString a := toString (repr a)
 def Hints_cls.toBitVec32 (x : Hints_cls) : BitVec 32 :=
   x._fixed1 ++ x.CRm ++ x.op2 ++ x._fixed2
 
+structure System_reg_move_cls where
+  _fixed : BitVec 10 := 0b1101010100#10 -- [31:22]
+  L      : BitVec 1                     -- [21:21]
+  op0    : BitVec 2                     -- [20:19]
+  op1    : BitVec 3                     -- [18:16]
+  CRn    : BitVec 4                     -- [15:12]
+  CRm    : BitVec 4                     -- [11:8]
+  op2    : BitVec 3                     -- [7:5]
+  Rt     : BitVec 5                     -- [4:0]
+deriving DecidableEq, Repr
+
+instance : ToString System_reg_move_cls where toString a := toString (repr a)
+
+def System_reg_move_cls.toBitVec32 (x : System_reg_move_cls) : BitVec 32 :=
+  x._fixed ++ x.L ++ x.op0 ++ x.op1 ++ x.CRn ++ x.CRm ++ x.op2 ++ x.Rt
+
 inductive BranchInst where
   | Compare_branch :
     Compare_branch_cls → BranchInst
@@ -77,6 +93,8 @@ inductive BranchInst where
     Cond_branch_imm_cls → BranchInst
   | Hints :
     Hints_cls → BranchInst
+  | System_reg_move :
+    System_reg_move_cls → BranchInst
 deriving DecidableEq, Repr
 
 instance : ToString BranchInst where toString a := toString (repr a)

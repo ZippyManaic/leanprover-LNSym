@@ -234,6 +234,8 @@ protected def addArmInstToCfg (pc : BitVec 64) (raw_inst : BitVec 32)
       -- Currently only consider NOP
       | Hints _ =>
         (false, Seq pc, [Seq default_to_pc])
+      | System_reg_move _ => -- MRS, MSR
+        (false, Seq pc, [Seq default_to_pc])
    do let maybe_modified_regs ← mayModifiedRegs raw_inst
    let new_cfg ← addEntry pc_inst to_insts maybe_modified_regs cfg
    pure (haltp, new_cfg)

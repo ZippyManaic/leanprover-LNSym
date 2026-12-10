@@ -165,6 +165,8 @@ structure ArmState where
   execution based off an erroneous state is invalid.
   -/
   private error      : StateError
+  /-- Thread ID register `TPIDR_EL0`; it defaults to zero so that existing state literals stay valid -/
+  private tpidr_el0  : BitVec 64 := 0#64
 deriving Repr
 
 def ArmState.default : ArmState := {
@@ -174,7 +176,8 @@ def ArmState.default : ArmState := {
     pstate := PState.zero,
     mem := fun _ => 0#8,
     program := [],
-    error := StateError.None
+    error := StateError.None,
+    tpidr_el0 := 0#64
   }
 
 ---- Basic State Accessors and Updaters (except memory) ----
@@ -240,6 +243,14 @@ def write_base_flag (flag : PFlag) (val : BitVec 1) (s : ArmState) : ArmState :=
     | V => { pstate with v := val }
   { s with pstate := new_pstate }
 
+-- Thread ID Register (TPIDR_EL0) --
+
+def read_base_tpidr_el0 (s : ArmState) : BitVec 64 :=
+  s.tpidr_el0
+
+def write_base_tpidr_el0 (val : BitVec 64) (s : ArmState) : ArmState :=
+  { s with tpidr_el0 := val }
+
 -- Program --
 
 def set_program (s : ArmState) (program : Program) : ArmState :=
@@ -271,6 +282,7 @@ inductive StateField where
   | PC     : StateField
   | FLAG   : PFlag → StateField
   | ERR    : StateField
+  | TPIDR_EL0 : StateField
 deriving DecidableEq, Repr, Hashable
 
 namespace StateField
@@ -281,16 +293,17 @@ abbrev SP := GPR 31#5
 
 /- Might eventually be used to maintain a `O(1)` access `StateField` map,
 by using `StateField.toFin` to index into a sparse array. -/
-/-- `StateField` is equivalent to `Fin (32 + 32 + 1 + 4 + 1)` -/
-def toFin : StateField → Fin 70
-  | .GPR x    => x.toFin.castAdd 38
-  | .SFP x    => (x.toFin.addNat 32).castAdd 6
+/-- `StateField` is equivalent to `Fin (32 + 32 + 1 + 4 + 1 + 1)` -/
+def toFin : StateField → Fin 71
+  | .GPR x    => x.toFin.castAdd 39
+  | .SFP x    => (x.toFin.addNat 32).castAdd 7
   | .PC       => 64
   | .FLAG .N  => 65
   | .FLAG .Z  => 66
   | .FLAG .C  => 67
   | .FLAG .V  => 68
   | .ERR      => 69
+  | .TPIDR_EL0 => 70
 
 section ToExpr
 open Lean PFlag
@@ -311,6 +324,7 @@ instance : ToExpr StateField where
     | PC       => mkConst ``PC
     | FLAG fl  => mkApp (mkConst ``FLAG) (toExpr fl)
     | ERR      => mkConst ``ERR
+    | TPIDR_EL0 => mkConst ``TPIDR_EL0
 
 end ToExpr
 
@@ -322,7 +336,8 @@ instance : ToString StateField :=
   | StateField.SFP i  => "q" ++ (ToString.toString i.toNat)
   | StateField.PC     => "pc"
   | StateField.FLAG p => "flag" ++ (ToString.toString p)
-  | StateField.ERR    => "err"⟩
+  | StateField.ERR    => "err"
+  | StateField.TPIDR_EL0 => "tpidr_el0"⟩
 
 -- Injective Lemmas for StateField
 attribute [state_simp_rules] StateField.GPR.injEq
@@ -338,6 +353,7 @@ def state_value (fld : StateField) : Type :=
   | PC      => BitVec 64
   | FLAG _  => BitVec 1
   | ERR     => StateError
+  | TPIDR_EL0 => BitVec 64
 
 @[irreducible]
 def r (fld : StateField) (s : ArmState) : (state_value fld) :=
@@ -348,6 +364,7 @@ def r (fld : StateField) (s : ArmState) : (state_value fld) :=
   | PC      => read_base_pc s
   | FLAG i  => read_base_flag i s
   | ERR     => read_base_error s
+  | TPIDR_EL0 => read_base_tpidr_el0 s
 
 /-!
 
@@ -409,6 +426,7 @@ def w (fld : StateField) (v : (state_value fld)) (s : ArmState) : ArmState :=
   | PC     => write_base_pc v s
   | FLAG i => write_base_flag i v s
   | ERR    => write_base_error v s
+  | TPIDR_EL0 => write_base_tpidr_el0 v s
 
 @[state_simp_rules]
 theorem setWidth_eq_of_r_gpr :
@@ -433,6 +451,7 @@ theorem r_of_w_same : r fld (w fld v s) = v := by
   unfold read_base_pc write_base_pc
   unfold read_base_flag write_base_flag
   unfold read_base_error write_base_error
+  unfold read_base_tpidr_el0 write_base_tpidr_el0
   split <;> (repeat (split <;> simp_all!))
 
 @[state_simp_rules]
@@ -444,6 +463,7 @@ theorem r_of_w_different (h : fld1 ≠ fld2) :
   unfold read_base_pc write_base_pc
   unfold read_base_flag write_base_flag
   unfold read_base_error write_base_error
+  unfold read_base_tpidr_el0 write_base_tpidr_el0
   simp_all!
   split <;> (repeat (split <;> simp_all!))
 
@@ -455,6 +475,7 @@ theorem w_of_w_shadow : w fld v2 (w fld v1 s) = w fld v2 s := by
   unfold write_base_pc
   unfold write_base_flag
   unfold write_base_error
+  unfold write_base_tpidr_el0
   (repeat (split <;> simp_all!))
 
 @[state_simp_rules]
@@ -465,6 +486,7 @@ theorem w_irrelevant : w fld (r fld s) s = s := by
   unfold read_base_pc write_base_pc
   unfold read_base_flag write_base_flag
   unfold read_base_error write_base_error
+  unfold read_base_tpidr_el0 write_base_tpidr_el0
   repeat (split <;> simp_all)
 
 theorem w_of_w_commute (h : fld1 ≠ fld2) :
@@ -475,6 +497,7 @@ theorem w_of_w_commute (h : fld1 ≠ fld2) :
   unfold write_base_pc
   unfold write_base_flag
   unfold write_base_error
+  unfold write_base_tpidr_el0
   split <;> split <;> (simp_all; try rwa [write_store_commute])
   rename_i fld1 t1 i1 v1 fld2 t2 i2 v2
   cases i1 <;> (cases i2 <;> (split <;> simp_all))
@@ -488,6 +511,7 @@ theorem fetch_inst_of_w : fetch_inst addr (w fld val s) = fetch_inst addr s := b
   unfold write_base_pc
   unfold write_base_flag
   unfold write_base_error
+  unfold write_base_tpidr_el0
   split <;> simp_all!
 
 -- There is no StateField that overwrites the program.
@@ -500,6 +524,7 @@ theorem w_program : (w fld v s).program = s.program := by
   · unfold write_base_pc; simp
   · unfold write_base_flag; simp
   · unfold write_base_error; simp
+  · unfold write_base_tpidr_el0; simp
 
 -- The following functions are defined in terms of r and w, but may be
 -- simpler to use.
@@ -598,6 +623,14 @@ def read_err (s : ArmState) : StateError :=
 @[state_simp_rules]
 def write_err (v : StateError) (s : ArmState) : ArmState :=
   w StateField.ERR v s
+
+@[state_simp_rules]
+def read_tpidr_el0 (s : ArmState) : BitVec 64 :=
+  r StateField.TPIDR_EL0 s
+
+@[state_simp_rules]
+def write_tpidr_el0 (v : BitVec 64) (s : ArmState) : ArmState :=
+  w StateField.TPIDR_EL0 v s
 
 end Accessor_updater_functions
 
@@ -719,7 +752,7 @@ def write_mem_bytes (n : Nat) (addr : BitVec 64) (val : BitVec (n * 8)) (s : Arm
 theorem r_of_write_mem : r fld (write_mem addr val s) = r fld s := by
   unfold r
   unfold read_base_gpr read_base_sfp read_base_pc
-  unfold read_base_flag read_base_error
+  unfold read_base_flag read_base_error read_base_tpidr_el0
   unfold write_mem
   split <;> simp
 
@@ -754,7 +787,7 @@ theorem read_mem_of_w :
   read_mem addr (w fld v s) = read_mem addr s := by
   unfold read_mem
   unfold w write_base_gpr write_base_sfp
-  unfold write_base_pc write_base_flag write_base_error
+  unfold write_base_pc write_base_flag write_base_error write_base_tpidr_el0
   split <;> simp
 
 @[state_simp_rules]
@@ -849,6 +882,7 @@ theorem ArmState.mem_w_eq_mem (fld : StateField) (v : state_value fld) (s : ArmS
       write_base_sfp
       write_base_pc
       write_base_flag
+      write_base_tpidr_el0
     simp)
 
 /--
@@ -1251,6 +1285,11 @@ private theorem reads_equal_implies_error_equal (s1 s2 : ArmState)
   funext
   simpa only [r, read_base_error, read_store] using h (.ERR)
 
+private theorem reads_equal_implies_tpidr_el0_equal (s1 s2 : ArmState)
+  (h : ∀ (f : StateField), r f s1 = r f s2) :
+  ArmState.tpidr_el0 s1 = ArmState.tpidr_el0 s2 := by
+  simpa only [r, read_base_tpidr_el0] using h (.TPIDR_EL0)
+
 private theorem read_mem_equal_implies_mem_equal (s1 s2 : ArmState)
   (h_mem : ∀ (addr : BitVec 64), read_mem addr s1 = read_mem addr s2) :
   s1.mem = s2.mem := by
@@ -1301,6 +1340,7 @@ theorem state_eq_iff_components_eq {s1 s2 : ArmState} :
     case pc  => rwa [reads_equal_implies_pc_equal]
     case pstate => rwa [reads_equal_implies_pstate_equal]
     case error => rwa [reads_equal_implies_error_equal]
+    case tpidr_el0 => rwa [reads_equal_implies_tpidr_el0_equal]
     case program => assumption
     case mem => rwa [read_mem_bytes_equal_implies_mem_equal]
   done
