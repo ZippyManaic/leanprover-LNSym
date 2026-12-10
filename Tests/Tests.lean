@@ -11,6 +11,7 @@ import «Tests».SHA2.SHA512ProgramTest
 import «Tests».LDSTTest
 import «Tests».CondSelTest
 import «Tests».TPIDRTest
+import «Tests».SignedLoadTest
 import «Tests».BranchTest
 import «Tests».XZRTest
 import «Tests».«AES-GCM».AESSpecTest
