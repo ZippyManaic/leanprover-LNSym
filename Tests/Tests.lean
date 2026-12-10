@@ -27,3 +27,4 @@ import «Tests».Tactics.AddressNormalization
 import «Tests».SMovUMovTest
 import «Tests».Tactics.VCGen
 import «Tests».SignedLoadTest
+import «Tests».UnscaledPreIndexTest

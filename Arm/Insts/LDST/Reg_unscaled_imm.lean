@@ -7,6 +7,7 @@ Author(s): Yan Peng
 
 import Arm.Decode
 import Arm.Insts.Common
+import Arm.Insts.LDST.Reg_imm
 
 ----------------------------------------------------------------------
 
@@ -47,6 +48,6 @@ def exec_reg_unscaled_imm
   if inst.VR = 0b1#1 then
     exec_ldstur inst s
   else
-    write_err (StateError.Unimplemented s!"Unsupported instruction {inst} encountered!") s
+    exec_reg_unscaled_gpr inst s
 
 end LDST
